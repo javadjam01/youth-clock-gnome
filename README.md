@@ -6,7 +6,7 @@ A minimal GNOME Shell 51 extension that displays a live countdown with ticking s
 
 - **Top bar countdown**: tabular numerals (`font-feature-settings: "tnum"`) prevent horizontal jitter as seconds tick, paired with a crisp Cairo battery capsule showing your exact percentage inside (switchable to a compact battery icon + text or plain text).
 - **Minimal menu**: clicking the top bar item opens a single **Settings** action.
-- **Flexible formats**: choose `3y 0m 7d 04:05:48`, `1,103d 04:05:48`, or `3y 7d 04:05:48`, plus optional prefix label, `0`–`6` decimal places, remaining vs. elapsed percentage, and panel position (`left` / `center` / `right`).
+- **Flexible formats**: choose `3y 0m 7d 04:05:48`, `1,103d 04:05:48`, `157w 4d 04:05:48`, `3y 7d 04:05:48`, or `3y 1w 04:05:48`, plus optional prefix label, `0`–`6` decimal places, remaining vs. elapsed percentage, and panel position (`left` / `center` / `right`).
 - **Lightweight**: caches day buckets and GSettings values, reads `GLib.get_real_time()` on regular ticks (~0.18 µs/tick), uses a coalesced 1-second timer, pauses when unconfigured/unmapped/locked, and skips battery repaints until pixels or text actually change.
 - **Native Preferences**: Libadwaita settings window with a birthdate popover (leap-year safe), target/start age controls, display options, and a live preview.
 

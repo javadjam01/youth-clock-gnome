@@ -8,9 +8,32 @@
     opacity: 0.62;
 }
 
+.youth-clock-main-box {
+    spacing: 0.42em;
+}
+
 .youth-clock-label {
     font-feature-settings: "tnum";
     font-weight: 500;
+}
+
+.youth-clock-date.is-muted {
+    font-size: 0.94em;
+    font-weight: 400;
+    opacity: 0.68;
+}
+
+.youth-clock-time {
+    font-weight: 600;
+    transition-duration: 300ms;
+}
+
+.youth-clock-time.is-day-warning {
+    color: #f6c453;
+}
+
+.youth-clock-time.is-day-critical {
+    color: #f67363;
 }
 
 .youth-clock-percent {

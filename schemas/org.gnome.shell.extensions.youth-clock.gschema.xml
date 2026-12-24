@@ -35,7 +35,9 @@
       <choices>
         <choice value="ymdhms"/>
         <choice value="dhms"/>
+        <choice value="wdhms"/>
         <choice value="ydhms"/>
+        <choice value="ywdhms"/>
       </choices>
       <default>'ymdhms'</default>
       <summary>Top bar display format</summary>
@@ -80,6 +82,11 @@
       <default>'right'</default>
       <summary>Top bar position</summary>
       <description>Which area of the top bar hosts the indicator.</description>
+    </key>
+    <key name="day-ending-colors" type="b">
+      <default>true</default>
+      <summary>Day-ending color cues</summary>
+      <description>Tint the HH:MM:SS countdown amber during the last 2 hours and coral during the last 30 minutes of each day.</description>
     </key>
   </schema>
 </schemalist>

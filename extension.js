@@ -141,7 +141,10 @@ class YouthClockIndicator extends PanelMenu.Button {
         super._init(0.5, 'Youth Clock');
         this._onOpenPrefs = onOpenPrefs;
         this._lastPrefix = null;
-        this._lastMain = null;
+        this._lastConfigured = null;
+        this._lastDatePart = null;
+        this._lastTimePart = null;
+        this._lastDayStage = 'normal';
         this._lastPercent = null;
         this._lastStyleKey = null;
 
@@ -170,11 +173,27 @@ class YouthClockIndicator extends PanelMenu.Button {
             visible: false,
         });
 
-        this._mainLabel = new St.Label({
+        const mainBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.HORIZONTAL,
+            y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'youth-clock-main-box',
+        });
+
+        this._dateLabel = new St.Label({
             text: 'Set birthdate',
             y_align: Clutter.ActorAlign.CENTER,
-            style_class: 'youth-clock-label',
+            style_class: 'youth-clock-label youth-clock-date',
         });
+
+        this._timeLabel = new St.Label({
+            text: '',
+            y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'youth-clock-label youth-clock-time',
+            visible: false,
+        });
+
+        mainBox.add_child(this._dateLabel);
+        mainBox.add_child(this._timeLabel);
 
         this._percentLabel = new St.Label({
             text: '',
@@ -186,7 +205,7 @@ class YouthClockIndicator extends PanelMenu.Button {
         this._battery = new YouthClockBattery();
 
         row.add_child(this._prefixLabel);
-        row.add_child(this._mainLabel);
+        row.add_child(mainBox);
         row.add_child(this._battery);
         row.add_child(this._percentLabel);
         this.add_child(row);
@@ -204,9 +223,47 @@ class YouthClockIndicator extends PanelMenu.Button {
             }
         }
 
-        if (sample.main !== this._lastMain) {
-            this._lastMain = sample.main;
-            this._mainLabel.set_text(sample.main);
+        if (sample.datePart !== this._lastDatePart) {
+            this._lastDatePart = sample.datePart;
+            if (sample.datePart) {
+                this._dateLabel.set_text(sample.datePart);
+                this._dateLabel.visible = true;
+            } else {
+                this._dateLabel.set_text('');
+                this._dateLabel.visible = false;
+            }
+        }
+
+        if (sample.configured !== this._lastConfigured) {
+            this._lastConfigured = sample.configured;
+            if (sample.configured)
+                this._dateLabel.add_style_class_name('is-muted');
+            else
+                this._dateLabel.remove_style_class_name('is-muted');
+        }
+
+        if (!sample.configured) {
+            this._timeLabel.visible = false;
+            this._lastTimePart = null;
+        } else {
+            this._timeLabel.visible = true;
+            if (sample.timePart !== this._lastTimePart) {
+                this._lastTimePart = sample.timePart;
+                this._timeLabel.set_text(sample.timePart);
+            }
+        }
+
+        const dayStage = (sample.configured && options.dayEndingColors)
+            ? sample.dayStage
+            : 'normal';
+        if (dayStage !== this._lastDayStage) {
+            this._timeLabel.remove_style_class_name('is-day-warning');
+            this._timeLabel.remove_style_class_name('is-day-critical');
+            if (dayStage === 'warning')
+                this._timeLabel.add_style_class_name('is-day-warning');
+            else if (dayStage === 'critical')
+                this._timeLabel.add_style_class_name('is-day-critical');
+            this._lastDayStage = dayStage;
         }
 
         const percentStyle = options.percentStyle;
@@ -320,6 +377,7 @@ export default class YouthClockExtension extends Extension {
             templateText: decimals > 0 ? `88.${'8'.repeat(decimals)}%` : '88%',
             prefixLabel: this._settings.get_string('prefix-label').trim(),
             panelPosition: this._settings.get_string('panel-position'),
+            dayEndingColors: this._settings.get_boolean('day-ending-colors'),
         };
     }
 

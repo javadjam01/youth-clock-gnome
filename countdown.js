@@ -6,6 +6,17 @@ const US_PER_SECOND = 1_000_000;
 const SECONDS_PER_DAY = 86_400;
 const US_PER_DAY = SECONDS_PER_DAY * US_PER_SECOND;
 
+export const DAY_WARNING_SECONDS = 2 * 3600;
+export const DAY_CRITICAL_SECONDS = 30 * 60;
+
+export function getDayStage(remainingSec, state = 'active') {
+    if (state === 'ended' || state === 'unconfigured')
+        return 'normal';
+    if (remainingSec <= 0 || remainingSec > DAY_WARNING_SECONDS)
+        return 'normal';
+    return remainingSec <= DAY_CRITICAL_SECONDS ? 'critical' : 'warning';
+}
+
 export const MONTH_NAMES = [
     'January',
     'February',
@@ -133,11 +144,14 @@ function diffCalendar(from, to) {
     const yearHours = Math.floor(yearRemSec / 3600);
     const yearMinutes = Math.floor((yearRemSec % 3600) / 60);
     const yearSeconds = yearRemSec % 60;
+    const yearWeeks = Math.floor(yearDays / 7);
+    const yearWeekDays = yearDays % 7;
 
     // Exact 24-hour totals (for 'dhms' format and summary stats)
     const totalSec = Math.max(0, Math.floor(to.difference(from) / US_PER_SECOND));
     const totalDays = Math.floor(totalSec / SECONDS_PER_DAY);
     const totalWeeks = Math.floor(totalDays / 7);
+    const totalWeekDays = totalDays % 7;
     const dayRemSec = totalSec % SECONDS_PER_DAY;
     const totalHoursPart = Math.floor(dayRemSec / 3600);
     const totalMinutesPart = Math.floor((dayRemSec % 3600) / 60);
@@ -151,11 +165,14 @@ function diffCalendar(from, to) {
         minutes,
         seconds,
         yearDays,
+        yearWeeks,
+        yearWeekDays,
         yearHours,
         yearMinutes,
         yearSeconds,
         totalDays,
         totalWeeks,
+        totalWeekDays,
         totalHoursPart,
         totalMinutesPart,
         totalSecondsPart,
@@ -219,7 +236,10 @@ export function formatPanelText(snapshot, options = {}) {
         return {
             prefix: '',
             main: 'Set birthdate',
+            datePart: 'Set birthdate',
+            timePart: '',
             percent: '',
+            dayStage: 'normal',
         };
     }
 
@@ -228,33 +248,35 @@ export function formatPanelText(snapshot, options = {}) {
     const decimals = clampInt(options.percentDecimals ?? 1, 0, 6);
     const prefix = (options.prefixLabel ?? '').trim();
 
-    let body;
+    let hours;
+    let minutes;
+    let seconds;
     switch (format) {
     case 'dhms':
-        body = `${formatInt(snapshot.totalDays)}d ${formatHms(
-            snapshot.totalHoursPart,
-            snapshot.totalMinutesPart,
-            snapshot.totalSecondsPart
-        )}`;
+    case 'wdhms':
+        hours = snapshot.totalHoursPart;
+        minutes = snapshot.totalMinutesPart;
+        seconds = snapshot.totalSecondsPart;
         break;
     case 'ydhms':
-        body = `${snapshot.years}y ${snapshot.yearDays}d ${formatHms(
-            snapshot.yearHours,
-            snapshot.yearMinutes,
-            snapshot.yearSeconds
-        )}`;
+    case 'ywdhms':
+        hours = snapshot.yearHours;
+        minutes = snapshot.yearMinutes;
+        seconds = snapshot.yearSeconds;
         break;
     case 'ymdhms':
     default:
-        body = `${snapshot.years}y ${snapshot.months}m ${snapshot.days}d ${formatHms(
-            snapshot.hours,
-            snapshot.minutes,
-            snapshot.seconds
-        )}`;
+        hours = snapshot.hours;
+        minutes = snapshot.minutes;
+        seconds = snapshot.seconds;
         break;
     }
 
-    const main = snapshot.state === 'ended' ? `Ended · +${body}` : body;
+    const datePrefix = buildDatePrefix(snapshot, format);
+    const rawTime = formatHms(hours, minutes, seconds);
+    const { datePart, timePart, main } = joinCountdownParts(datePrefix, rawTime, snapshot.state);
+    const remainingSec = hours * 3600 + minutes * 60 + seconds;
+    const dayStage = getDayStage(remainingSec, snapshot.state);
     const pctVal = percentMode === 'elapsed'
         ? snapshot.percentElapsed
         : snapshot.percentRemaining;
@@ -262,7 +284,10 @@ export function formatPanelText(snapshot, options = {}) {
     return {
         prefix,
         main,
+        datePart,
+        timePart,
         percent: `· ${pctVal.toFixed(decimals)}%`,
+        dayStage,
     };
 }
 
@@ -272,25 +297,58 @@ export function formatPanelPreview(snapshot, options = {}) {
 }
 
 function buildDatePrefix(snapshot, format) {
-    const lead = snapshot.state === 'ended' ? 'Ended · +' : '';
     switch (format) {
     case 'dhms':
-        return `${lead}${formatInt(snapshot.totalDays)}d `;
+        return `${formatInt(snapshot.totalDays)}d`;
+    case 'wdhms': {
+        const parts = [];
+        if (snapshot.totalWeeks > 0)
+            parts.push(`${snapshot.totalWeeks}w`);
+        if (snapshot.totalWeekDays > 0)
+            parts.push(`${snapshot.totalWeekDays}d`);
+        return parts.join(' ');
+    }
     case 'ydhms':
-        return `${lead}${snapshot.years}y ${snapshot.yearDays}d `;
+        return `${snapshot.years}y ${snapshot.yearDays}d`;
+    case 'ywdhms': {
+        const parts = [];
+        if (snapshot.years > 0)
+            parts.push(`${snapshot.years}y`);
+        if (snapshot.yearWeeks > 0)
+            parts.push(`${snapshot.yearWeeks}w`);
+        if (snapshot.yearWeekDays > 0)
+            parts.push(`${snapshot.yearWeekDays}d`);
+        return parts.join(' ');
+    }
     case 'ymdhms':
     default:
-        return `${lead}${snapshot.years}y ${snapshot.months}m ${snapshot.days}d `;
+        return `${snapshot.years}y ${snapshot.months}m ${snapshot.days}d`;
     }
+}
+
+function joinCountdownParts(datePrefix, timePart, state) {
+    if (state === 'ended') {
+        if (datePrefix) {
+            const datePart = `Ended · +${datePrefix}`;
+            return { datePart, timePart, main: `${datePart} ${timePart}` };
+        }
+        const signedTime = `+${timePart}`;
+        return { datePart: 'Ended ·', timePart: signedTime, main: `Ended · ${signedTime}` };
+    }
+    if (datePrefix)
+        return { datePart: datePrefix, timePart, main: `${datePrefix} ${timePart}` };
+    return { datePart: '', timePart, main: timePart };
 }
 
 function getFormatHmsSec(snapshot, format) {
     switch (format) {
     case 'dhms':
+    case 'wdhms':
         return snapshot.totalHoursPart * 3600
             + snapshot.totalMinutesPart * 60
             + snapshot.totalSecondsPart;
     case 'ydhms':
+    case 'ywdhms':
         return snapshot.yearHours * 3600
             + snapshot.yearMinutes * 60
             + snapshot.yearSeconds;
@@ -317,9 +375,12 @@ export function createCountdownSampler(config) {
                 return {
                     configured: false,
                     main: 'Set birthdate',
+                    datePart: 'Set birthdate',
+                    timePart: '',
                     rawPercent: '',
                     percentText: '',
                     elapsedRatio: 0,
+                    dayStage: 'normal',
                 };
             },
         };
@@ -339,9 +400,12 @@ export function createCountdownSampler(config) {
                 return {
                     configured: false,
                     main: 'Set birthdate',
+                    datePart: 'Set birthdate',
+                    timePart: '',
                     rawPercent: '',
                     percentText: '',
                     elapsedRatio: 0,
+                    dayStage: 'normal',
                 };
             },
         };
@@ -363,9 +427,12 @@ export function createCountdownSampler(config) {
     const out = {
         configured: true,
         main: '',
+        datePart: '',
+        timePart: '',
         rawPercent: '',
         percentText: '',
         elapsedRatio: 0,
+        dayStage: 'normal',
     };
 
     return {
@@ -406,12 +473,17 @@ export function createCountdownSampler(config) {
                     ? refSec + (86_399 - hmsSec)
                     : Math.min(endSec - 1, refSec + hmsSec);
 
+                const datePrefix = buildDatePrefix(snap, format);
+                const datePart = snap.state === 'ended'
+                    ? (datePrefix ? `Ended · +${datePrefix}` : 'Ended ·')
+                    : datePrefix;
                 bucket = {
                     format,
                     tzOffset: localNow.get_utc_offset(),
                     tzCheckedSec: refSec,
                     state: snap.state,
-                    datePrefix: buildDatePrefix(snap, format),
+                    datePart,
+                    timePrefix: (snap.state === 'ended' && !datePrefix) ? '+' : '',
                     refSec,
                     refHmsSec: hmsSec,
                     validFromSec: refSec,
@@ -426,7 +498,12 @@ export function createCountdownSampler(config) {
             const hours = Math.floor(sec / 3600);
             const minutes = Math.floor((sec % 3600) / 60);
             const seconds = sec % 60;
-            out.main = `${bucket.datePrefix}${PAD2[hours]}:${PAD2[minutes]}:${PAD2[seconds]}`;
+            const timePart = `${PAD2[hours]}:${PAD2[minutes]}:${PAD2[seconds]}`;
+            const fullTime = bucket.timePrefix ? `${bucket.timePrefix}${timePart}` : timePart;
+            out.datePart = bucket.datePart;
+            out.timePart = fullTime;
+            out.main = bucket.datePart ? `${bucket.datePart} ${fullTime}` : fullTime;
+            out.dayStage = getDayStage(sec, bucket.state);
 
             // Exact instant ratio (clamped to [0, 1])
             const elapsedRatio = totalSec > 0

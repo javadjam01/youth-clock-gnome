@@ -19,7 +19,9 @@ import {
 const FORMAT_OPTIONS = [
     { id: 'ymdhms', label: 'Years, months, days, time · %' },
     { id: 'dhms', label: 'Total days, time · %' },
+    { id: 'wdhms', label: 'Total weeks, days, time · %' },
     { id: 'ydhms', label: 'Years, days, time · %' },
+    { id: 'ywdhms', label: 'Years, weeks, days, time · %' },
 ];
 
 const PERCENT_MODE_OPTIONS = [
@@ -286,6 +288,13 @@ export default class YouthClockPreferences extends ExtensionPreferences {
         });
         signalIds.push(bindStringCombo(positionRow, settings, 'panel-position', POSITION_OPTIONS));
         displayGroup.add(positionRow);
+
+        const dayEndingColorsRow = new Adw.SwitchRow({
+            title: 'Day-ending color cues',
+            subtitle: 'Tint time amber in the last 2 hours and coral in the last 30 minutes',
+        });
+        settings.bind('day-ending-colors', dayEndingColorsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(dayEndingColorsRow);
 
         // Live preview group
         const previewGroup = new Adw.PreferencesGroup({
