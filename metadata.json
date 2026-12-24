@@ -1,0 +1,11 @@
+{
+  "uuid": "youth-clock@javadjam01.github.io",
+  "name": "Youth Clock",
+  "description": "A minimal top bar countdown showing the time and percentage remaining until a target age.",
+  "url": "https://github.com/javadjam01/youth-clock-gnome",
+  "version-name": "1.0.0",
+  "shell-version": [
+    "51"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.youth-clock"
+}
